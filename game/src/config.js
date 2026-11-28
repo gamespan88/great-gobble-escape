@@ -49,6 +49,11 @@
     GOBBLE_BURST_TIME: 3.0, // seconds of burst once the meter fills
     GOBBLE_SPEED_MULT: 1.22, // scroll speed while bursting
 
+    // Near misses: threading past a hazard without touching it pays out.
+    NEAR_MISS_POINTS: 25, // score for one clean pass inside the range
+    NEAR_MISS_GOBBLE: 6, // GOBBLE meter for the same pass
+    NEAR_MISS_RANGE: 46, // px from the turkey's hitbox edge that still counts
+
     START_LIVES: 3,
     MAX_LIVES: 5,
     START_DASH: 1,

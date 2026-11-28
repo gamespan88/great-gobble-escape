@@ -152,7 +152,13 @@
   var OVEN_PERIOD = 2.7, OVEN_WARN_AT = 1.3, OVEN_FIRE_AT = 1.95;
 
   function makeObstacle(kind, x, rng) {
-    var o = { kind: kind, x: x, dead: false, t: rng.range(0, 10) };
+    var o = {
+      kind: kind, x: x, dead: false, t: rng.range(0, 10),
+      // Near-miss bookkeeping (main.js scores it): the closest this
+      // hazard ever came to the turkey, the side it approached from,
+      // whether the pass is already scored, and whether it drew blood.
+      nearMissMin: Infinity, nearMissSide: null, nearMissDone: false, hitPlayer: false
+    };
     if (kind === "oven") { o.cycleT = rng.range(0, OVEN_PERIOD); o.warned = false; }
     if (kind === "knifeSwing") { o.swingT = rng.range(0, 1.7); }
     if (kind === "knifeThrown") { o.state = "shadow"; o.stateT = 0; o.targetX = x; o.fx = 0; o.fy = 0; o.rot = 0; }
@@ -344,6 +350,14 @@
         });
       }
     },
+    // A floating score popup: rises, fades, and is gone inside a second.
+    popup: function (x, y, str) {
+      Particles.push({
+        kind: "text", x: x, y: y, vx: 0, vy: -56,
+        life: 0, maxLife: 0.95, rot: 0, vr: 0,
+        color: "#ffd94d", size: 27, text: str
+      });
+    },
     sparkle: function (x, y, rng) {
       for (var i = 0; i < 6; i++) {
         Particles.push({
@@ -400,6 +414,22 @@
           ctx.fillStyle = p.color;
           Art.star(ctx, p.x, p.y, p.size);
           ctx.fill();
+        } else if (p.kind === "streak") {
+          // A speed streak: one pale horizontal dash, tip at (p.x, p.y).
+          ctx.strokeStyle = "rgba(255,255,255,0.6)";
+          ctx.lineWidth = 5;
+          ctx.lineCap = "round";
+          Art.line(ctx, p.x - p.size, p.y, p.x, p.y);
+          ctx.stroke();
+        } else if (p.kind === "text") {
+          ctx.font = "900 " + p.size + "px 'Trebuchet MS', Verdana, sans-serif";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.lineWidth = 5;
+          ctx.strokeStyle = "rgba(24,20,16,0.85)";
+          ctx.strokeText(p.text, p.x, p.y);
+          ctx.fillStyle = p.color;
+          ctx.fillText(p.text, p.x, p.y);
         } else {
           ctx.translate(p.x, p.y);
           ctx.rotate(p.rot);

@@ -84,6 +84,21 @@
     }
   }
 
+  // Three short speed streaks trailing the turkey, for the kitchen
+  // still: the burst made visible. They ride the same particle list as
+  // the feather trail and are re-seeded by updateFrozenScene.
+  function seedSpeedStreaks() {
+    var ys = [GY - 132, GY - 100, GY - 70];
+    var lens = [64, 88, 54];
+    for (var s = 0; s < 3; s++) {
+      Entities.Particles.push({
+        kind: "streak", x: Config.PLAYER_X - 66 - s * 30, y: ys[s],
+        vx: -24, vy: 0, life: s * 0.3, maxLife: 2.6, rot: 0, vr: 0,
+        color: "#ffffff", size: lens[s]
+      });
+    }
+  }
+
   function setupScene(name, seed) {
     game.scene = name;
     game.rng = G.Random.create(seed);
@@ -100,7 +115,8 @@
       game.corn = 23;
       game.combo = 5;
       game.comboTimer = 2.6;
-      game.gobble = 70;
+      game.gobble = 80;
+      game.gobbleBurstT = 2.4; // the still catches a burst mid-burn
       game.bestCombo = 7;
       game.lives = 2;
       game.dashCharges = 1;
@@ -143,6 +159,7 @@
       game.pickups.push(Entities.makePickup("pumpkin", game.distance + 170, 44));
       game.pickups.push(Entities.makePickup("feather", game.distance + 900, 168));
       seedFeatherTrail();
+      seedSpeedStreaks();
     } else if (name === "caught") {
       game.state = "caught";
       game.distance = 21300;
@@ -247,6 +264,47 @@
     }
   }
 
+  // ---- near misses --------------------------------------------------------------
+
+  // The gap between two boxes: 0 when they touch or overlap, otherwise
+  // the straight-line distance between their nearest edges.
+  function boxGap(a, b) {
+    var dx = Math.max(b.x - (a.x + a.w), a.x - (b.x + b.w));
+    var dy = Math.max(b.y - (a.y + a.h), a.y - (b.y + b.h));
+    if (dx <= 0 && dy <= 0) return 0;
+    var ex = Math.max(dx, 0), ey = Math.max(dy, 0);
+    return Math.sqrt(ex * ex + ey * ey);
+  }
+
+  function awardNearMiss() {
+    game.score += Config.NEAR_MISS_POINTS;
+    addGobble(Config.NEAR_MISS_GOBBLE);
+    Entities.Particles.popup(Config.PLAYER_X, game.player.y - 196, "CLOSE! +" + Config.NEAR_MISS_POINTS);
+  }
+
+  // Watch one hazard pass the turkey: remember its closest approach and
+  // the side it came from, and when it has crossed fully to the other
+  // side the pass is complete — a close one that never touched the
+  // turkey pays out, once per obstacle.
+  function trackNearMiss(o, pBox, boxes) {
+    if (o.nearMissDone || boxes.length === 0) return;
+    var min = Infinity, allLeft = true, allRight = true;
+    for (var b = 0; b < boxes.length; b++) {
+      var gap = boxGap(pBox, boxes[b]);
+      if (gap < min) min = gap;
+      if (boxes[b].x + boxes[b].w >= pBox.x) allLeft = false;
+      if (boxes[b].x <= pBox.x + pBox.w) allRight = false;
+    }
+    if (min < o.nearMissMin) o.nearMissMin = min;
+    var side = allLeft ? "left" : allRight ? "right" : null;
+    if (!side) return;
+    if (!o.nearMissSide) o.nearMissSide = side;
+    else if (side !== o.nearMissSide) {
+      o.nearMissDone = true;
+      if (!o.hitPlayer && o.nearMissMin <= Config.NEAR_MISS_RANGE) awardNearMiss();
+    }
+  }
+
   // ---- simulation ---------------------------------------------------------------
 
   function updatePlay(dt) {
@@ -280,10 +338,11 @@
       o = game.obstacles[i];
       Entities.updateObstacle(o, dt, game);
       if (o.dead) { game.obstacles.splice(i, 1); continue; }
+      var boxes = Entities.obstacleHitboxes(o, game);
+      if (game.state === "play") trackNearMiss(o, pBox, boxes);
       if (game.player.invulnT <= 0 && game.player.dashT <= 0 && game.state === "play") {
-        var boxes = Entities.obstacleHitboxes(o, game);
         for (var b = 0; b < boxes.length; b++) {
-          if (Entities.overlap(pBox, boxes[b])) { stumble(); break; }
+          if (Entities.overlap(pBox, boxes[b])) { o.hitPlayer = true; stumble(); break; }
         }
       }
     }
@@ -305,6 +364,11 @@
     // advanced centrally in update()), but the flame flickers, the farmer
     // breathes down the turkey's neck, and dust motes drift.
     if (Entities.Particles.list.length === 0) seedFeatherTrail();
+    var streakAlive = false;
+    for (var si = 0; si < Entities.Particles.list.length; si++) {
+      if (Entities.Particles.list[si].kind === "streak") { streakAlive = true; break; }
+    }
+    if (!streakAlive) seedSpeedStreaks();
     var oven = game.obstacles[0];
     if (oven) oven.flame = 0.86 + Math.sin(game.time * 24) * 0.1 + Math.sin(game.time * 41) * 0.04;
     game.farmer.swing += dt * 0.5;
@@ -400,6 +464,22 @@
       ctx.fill();
       Art.drawTurkey(ctx, { x: 590, y: GY, phase: 0.9, t: game.time, airborne: false, ducking: false, squash: 1, pose: "proud" });
       Art.drawFarmer(ctx, { x: 1640, y: GY, phase: 2.4, swing: game.time * 1.3, throwing: false, netDown: false });
+      // A glint on the cleaver's tip, placed with drawFarmer's own arm
+      // maths (shoulder pivot, swing rotation, grip offset) so the
+      // sparkle rides the blade as it swings.
+      var armRot = 0.7 + Math.sin(game.time * 1.3 * Math.PI * 2) * 0.75;
+      var tipX = 1674 + 73.8 * Math.cos(armRot) - 90.9 * Math.sin(armRot);
+      var tipY = (GY - 184) + 73.8 * Math.sin(armRot) + 90.9 * Math.cos(armRot);
+      ctx.save();
+      ctx.globalAlpha = 0.65 + 0.35 * Math.sin(game.time * 3.1);
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 3;
+      ctx.lineCap = "round";
+      Art.line(ctx, tipX - 9, tipY, tipX + 9, tipY);
+      ctx.stroke();
+      Art.line(ctx, tipX, tipY - 9, tipX, tipY + 9);
+      ctx.stroke();
+      ctx.restore();
       Hud.drawTitle(ctx, game);
       return;
     }
@@ -407,7 +487,36 @@
     if (game.state === "caught") {
       Art.drawTurkey(ctx, { x: 400, y: GY + 8, phase: 0, t: game.time, airborne: false, ducking: false, squash: 0.92, pose: "dizzy" });
       Art.drawNet(ctx, 400, GY, game.time);
-      Art.drawFarmer(ctx, { x: 592, y: GY, phase: 0, swing: 0, throwing: false, netDown: true });
+      // Phase pi/2 plants his stride wide and reaches his net-side arm
+      // back toward the net, hand at (522, GY - 112).
+      Art.drawFarmer(ctx, { x: 592, y: GY, phase: Math.PI / 2, swing: 0, throwing: false, netDown: true });
+      // The rope in that hand runs to the top of the net, sagging a
+      // little as it crosses just above the mesh.
+      ctx.strokeStyle = "rgba(121,85,72,0.9)";
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(522, GY - 112);
+      ctx.quadraticCurveTo(461, GY - 104, 400, GY - 118);
+      ctx.stroke();
+      // And he says so: a bubble clear of the title above and the
+      // stats panel to the right, its tail pointing at his hat.
+      ctx.fillStyle = "#fff8e1";
+      Art.poly(ctx, [600, GY - 344, 626, GY - 344, 610, GY - 312]);
+      ctx.fill();
+      Art.rr(ctx, 478, GY - 392, 176, 54, 16);
+      ctx.fill();
+      ctx.strokeStyle = "rgba(24,20,16,0.85)";
+      ctx.lineWidth = 3;
+      Art.rr(ctx, 478, GY - 392, 176, 54, 16);
+      ctx.stroke();
+      ctx.font = "900 30px 'Trebuchet MS', Verdana, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = "rgba(24,20,16,0.85)";
+      ctx.strokeText("GOTCHA!", 566, GY - 364);
+      ctx.fillStyle = "#c62828";
+      ctx.fillText("GOTCHA!", 566, GY - 364);
       Entities.Particles.draw(ctx);
       Hud.drawCaught(ctx, game);
       return;

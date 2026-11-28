@@ -152,7 +152,13 @@
     var gY = comboShown ? 190 : 136;
     var bursting = game.gobbleBurstT > 0;
     var flash = bursting && Math.floor(game.time * 6) % 2 === 0;
-    plain(ctx, bursting ? "GOBBLE BURST!" : "GOBBLE", 42, gY, 17, flash ? "#ffd94d" : "rgba(255,248,225,0.85)");
+    // A tiny corn cob in front of the label says what fills the meter.
+    ctx.save();
+    ctx.translate(51, gY - 2);
+    ctx.scale(0.4, 0.4);
+    Art.drawCorn(ctx, 0, 0, game.time);
+    ctx.restore();
+    plain(ctx, bursting ? "GOBBLE BURST!" : "GOBBLE", 66, gY, 17, flash ? "#ffd94d" : "rgba(255,248,225,0.85)");
     ctx.fillStyle = "rgba(255,167,38,0.28)";
     Art.rr(ctx, 42, gY + 12, 190, 9, 4);
     ctx.fill();

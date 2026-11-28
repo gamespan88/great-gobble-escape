@@ -501,22 +501,22 @@
       // And he says so: a bubble clear of the title above and the
       // stats panel to the right, its tail pointing at his hat.
       ctx.fillStyle = "#fff8e1";
-      Art.poly(ctx, [600, GY - 344, 626, GY - 344, 610, GY - 312]);
+      Art.poly(ctx, [540, GY - 356, 576, GY - 356, 600, GY - 316]);
       ctx.fill();
-      Art.rr(ctx, 478, GY - 392, 176, 54, 16);
+      Art.rr(ctx, 434, GY - 404, 176, 54, 16);
       ctx.fill();
       ctx.strokeStyle = "rgba(24,20,16,0.85)";
       ctx.lineWidth = 3;
-      Art.rr(ctx, 478, GY - 392, 176, 54, 16);
+      Art.rr(ctx, 434, GY - 404, 176, 54, 16);
       ctx.stroke();
       ctx.font = "900 30px 'Trebuchet MS', Verdana, sans-serif";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       ctx.lineWidth = 4;
       ctx.strokeStyle = "rgba(24,20,16,0.85)";
-      ctx.strokeText("GOTCHA!", 566, GY - 364);
+      ctx.strokeText("GOTCHA!", 522, GY - 377);
       ctx.fillStyle = "#c62828";
-      ctx.fillText("GOTCHA!", 566, GY - 364);
+      ctx.fillText("GOTCHA!", 522, GY - 377);
       Entities.Particles.draw(ctx);
       Hud.drawCaught(ctx, game);
       return;

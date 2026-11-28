@@ -265,7 +265,7 @@
       case "hayfork": Art.drawHayFork(ctx, sx); break;
       case "bucket": Art.drawBucket(ctx, sx); break;
       case "cat": Art.drawCat(ctx, { x: sx, y: GY - o.yOff, crouch: o.crouch || 0, t: game.time }); break;
-      case "pin": Art.drawRollingPin(ctx, { x: sx, y: GY - 20, rot: o.rot || 0 }); break;
+      case "pin": Art.drawRollingPin(ctx, { x: sx, y: GY - 20 - (o.lift || 0), rot: o.rot || 0 }); break;
     }
   }
 

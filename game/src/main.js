@@ -107,8 +107,25 @@
       knife.rot = k * 5.2;
       game.obstacles.push(knife);
       game.obstacles.push(Entities.makeObstacle("knifeStuck", game.distance + 1420, rng));
+      // Scene dressing, so the still tells the whole chase: the farmer is
+      // caught mid-throw with his pin in the air, the pendulum knife hangs
+      // mid-swing over its block, and the cat watches from the counter.
+      game.farmer.throwing = 0.3;
+      var pin = Entities.makeObstacle("pin", game.distance - 110, rng);
+      pin.rot = 0.8;
+      pin.lift = 160; // frozen in the air (real pins roll at lift 0)
+      game.obstacles.push(pin);
+      var swing = Entities.makeObstacle("knifeSwing", game.distance + 590, rng);
+      swing.angle = 0.85; // the field updateObstacle writes in real play
+      game.obstacles.push(swing);
+      var cat = Entities.makeObstacle("cat", game.distance + 390, rng);
+      cat.yOff = 356; // perched on the kitchen counter line (y 560)
+      game.obstacles.push(cat);
       var arc = [64, 118, 158, 118];
       for (var i = 0; i < arc.length; i++) game.pickups.push(Entities.makePickup("corn", game.distance + 250 + i * 62, arc[i]));
+      // A second short arc over the oven, so the trail reads end to end.
+      var arc2 = [200, 236, 200];
+      for (var j = 0; j < arc2.length; j++) game.pickups.push(Entities.makePickup("corn", game.distance + 670 + j * 66, arc2[j]));
       game.pickups.push(Entities.makePickup("pumpkin", game.distance + 170, 44));
       game.pickups.push(Entities.makePickup("feather", game.distance + 900, 168));
     } else if (name === "caught") {

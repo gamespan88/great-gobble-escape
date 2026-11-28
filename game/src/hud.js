@@ -129,7 +129,11 @@
   // ---- the HUD --------------------------------------------------------------
 
   function drawHUD(ctx, game) {
-    // Score block, top-left.
+    // Score block, top-left, on the same dark backing pill as the other
+    // clusters; the pill stretches only when the combo row is showing.
+    ctx.fillStyle = "rgba(22,28,34,0.66)";
+    Art.rr(ctx, 18, 16, 238, game.combo >= 2 ? 158 : 104, 14);
+    ctx.fill();
     plain(ctx, "SCORE", 42, 44, 21, "rgba(255,248,225,0.85)");
     text(ctx, fmt(game.score), 40, 82, 47, "#ffffff");
     if (game.combo >= 2) {
@@ -239,6 +243,11 @@
     plain(ctx, "Outrun the farmer. Dodge the oven. Beat the gate.", W / 2, 392, 30, "#fff8e1", "center");
 
     drawButton(ctx, BUTTONS.play, "▶  PLAY", true);
+    // The hint sits on its own dark pill: pale text straight on the fence
+    // line was unreadable.
+    ctx.fillStyle = "rgba(22,28,34,0.66)";
+    Art.rr(ctx, W / 2 - 110, 846, 220, 36, 14);
+    ctx.fill();
     plain(ctx, "or press ENTER", W / 2, 864, 21, "rgba(255,248,225,0.85)", "center");
 
     panel(ctx, 596, 916, 728, 138);
@@ -246,7 +255,14 @@
     plain(ctx, "S / ↓ — duck & dive      SHIFT / X — feather dash", W / 2, 990, 23, "#fff8e1", "center");
     plain(ctx, "P — pause      M — mute      Grab corn, build combos!", W / 2, 1028, 23, "#fff8e1", "center");
 
-    if (game.high.score > 0) {
+    if (game.scene === "title") {
+      // Screenshot scene only: a plausible best, pill-backed like the real
+      // one below. Real play never invents a best — it shows the saved one.
+      ctx.fillStyle = "rgba(22,28,34,0.66)";
+      Art.rr(ctx, W / 2 - 130, 448, 260, 44, 14);
+      ctx.fill();
+      text(ctx, "BEST 8,460", W / 2, 470, 30, "#ffd94d", "center");
+    } else if (game.high.score > 0) {
       text(ctx, "BEST: " + fmt(game.high.score) + (game.high.escaped ? "  ·  ESCAPED!" : ""), W / 2, 470, 32, "#ffd94d", "center");
     }
     drawMuteButton(ctx);

@@ -44,7 +44,7 @@
     return {
       state: "title", frozen: false, scene: null,
       time: 0, runTime: 0, distance: 0, speed: 0, effSpeed: 0, difficulty: 0,
-      score: 0, combo: 0, comboTimer: 0, bestCombo: 0, corn: 0,
+      score: 0, combo: 0, comboTimer: 0, bestCombo: 0, corn: 0, gobble: 0, gobbleBurstT: 0,
       lives: Config.START_LIVES, dashCharges: Config.START_DASH, shield: false,
       cleanTime: 0, stageIdx: 0, banner: null,
       player: Entities.createPlayer(), farmer: Entities.createFarmer(),
@@ -71,6 +71,19 @@
 
   // ---- the deterministic screenshot scenes -----------------------------------
 
+  // A short feather trail behind the turkey, for the kitchen still: it
+  // reads as a bird that has just burst past at full tilt.
+  function seedFeatherTrail() {
+    var cols = ["#c0392b", "#e67e22", "#f1c40f", "#d9a05b"];
+    for (var f = 0; f < 4; f++) {
+      Entities.Particles.push({
+        kind: "feather", x: Config.PLAYER_X - 74 - f * 36, y: GY - 100 + (f % 2) * 32 - f * 5,
+        vx: -26, vy: -6, life: f * 0.35, maxLife: 2.6, rot: f * 1.9, vr: 2,
+        color: cols[f % cols.length], size: 1
+      });
+    }
+  }
+
   function setupScene(name, seed) {
     game.scene = name;
     game.rng = G.Random.create(seed);
@@ -87,6 +100,7 @@
       game.corn = 23;
       game.combo = 5;
       game.comboTimer = 2.6;
+      game.gobble = 70;
       game.bestCombo = 7;
       game.lives = 2;
       game.dashCharges = 1;
@@ -128,6 +142,7 @@
       for (var j = 0; j < arc2.length; j++) game.pickups.push(Entities.makePickup("corn", game.distance + 670 + j * 66, arc2[j]));
       game.pickups.push(Entities.makePickup("pumpkin", game.distance + 170, 44));
       game.pickups.push(Entities.makePickup("feather", game.distance + 900, 168));
+      seedFeatherTrail();
     } else if (name === "caught") {
       game.state = "caught";
       game.distance = 21300;
@@ -195,6 +210,14 @@
     saveHigh();
   }
 
+  // Pickups feed the GOBBLE meter; at 100 the burst starts. While a burst
+  // is burning the meter will not refill — pickups still score as usual.
+  function addGobble(amount) {
+    if (game.gobbleBurstT > 0) return;
+    game.gobble = Math.min(100, game.gobble + amount);
+    if (game.gobble >= 100) game.gobbleBurstT = Config.GOBBLE_BURST_TIME;
+  }
+
   function collect(pk) {
     var sx = Entities.screenX(game, pk.x);
     if (pk.kind === "corn") {
@@ -204,14 +227,17 @@
       var mult = 1 + Math.min(game.combo, Config.COMBO_MAX_STEPS) * Config.COMBO_STEP;
       game.score += Math.round(Config.CORN_POINTS * mult);
       game.corn++;
+      addGobble(Config.GOBBLE_CORN);
       Audio.pickup(game.combo);
       Entities.Particles.sparkle(sx, GY - pk.yOff, game.rng);
     } else if (pk.kind === "feather") {
       game.dashCharges = Math.min(Config.MAX_DASH, game.dashCharges + 1);
+      addGobble(Config.GOBBLE_FEATHER);
       Audio.powerup();
       Entities.Particles.sparkle(sx, GY - pk.yOff, game.rng);
     } else if (pk.kind === "pumpkin") {
       game.shield = true;
+      addGobble(Config.GOBBLE_PUMPKIN);
       Audio.powerup();
       Entities.Particles.sparkle(sx, GY - pk.yOff, game.rng);
     } else if (pk.kind === "pie") {
@@ -228,13 +254,20 @@
     game.runTime += dt;
     game.difficulty = Level.difficultyAt(game.distance);
     game.speed = Math.min(Config.MAX_SPEED, Config.BASE_SPEED + (game.distance / Config.PX_PER_METER) * Config.SPEED_RAMP);
-    game.effSpeed = game.speed * (game.player.dashT > 0 ? Config.DASH_SPEED_MULT : 1);
+    game.effSpeed = game.speed * (game.player.dashT > 0 ? Config.DASH_SPEED_MULT : 1) * (game.gobbleBurstT > 0 ? Config.GOBBLE_SPEED_MULT : 1);
     game.distance += game.effSpeed * dt;
     game.score += (game.effSpeed * dt) / Config.PX_PER_METER;
     game.cleanTime += dt;
     if (game.comboTimer > 0) {
       game.comboTimer -= dt;
       if (game.comboTimer <= 0) game.combo = 0;
+    }
+    // GOBBLE BURST: the meter drains to empty over the burst's three
+    // seconds, and the turkey sheds feathers the whole way.
+    if (game.gobbleBurstT > 0) {
+      game.gobbleBurstT = Math.max(0, game.gobbleBurstT - dt);
+      game.gobble = (game.gobbleBurstT / Config.GOBBLE_BURST_TIME) * 100;
+      if (game.rng.chance(dt * 14)) Entities.Particles.feathers(Config.PLAYER_X - 46, game.player.y - 76, 1, game.rng);
     }
     Level.checkStage(game);
     Level.updateSpawner(game.spawner, game);
@@ -271,6 +304,7 @@
     // The kitchen screenshot scene: the world holds still (game.time is
     // advanced centrally in update()), but the flame flickers, the farmer
     // breathes down the turkey's neck, and dust motes drift.
+    if (Entities.Particles.list.length === 0) seedFeatherTrail();
     var oven = game.obstacles[0];
     if (oven) oven.flame = 0.86 + Math.sin(game.time * 24) * 0.1 + Math.sin(game.time * 41) * 0.04;
     game.farmer.swing += dt * 0.5;
@@ -350,8 +384,22 @@
     Art.drawBackground(ctx, stage, scroll, game.time);
 
     if (game.state === "title") {
-      Art.drawTurkey(ctx, { x: 590, y: GY, phase: 0, t: game.time, airborne: false, ducking: false, squash: 1, pose: "proud" });
-      Art.drawFarmer(ctx, { x: 1640, y: GY, phase: game.time * 9, swing: game.time * 1.3, throwing: false, netDown: false });
+      // Dust at their feet and legs caught mid-stride: a chase, not a portrait.
+      ctx.fillStyle = "rgba(170,140,95,0.45)";
+      Art.ellipse(ctx, 548, GY + 6, 27, 8, 0);
+      ctx.fill();
+      Art.ellipse(ctx, 516, GY + 11, 18, 6, 0);
+      ctx.fill();
+      Art.ellipse(ctx, 580, GY + 12, 15, 5, 0);
+      ctx.fill();
+      Art.ellipse(ctx, 1596, GY + 6, 27, 8, 0);
+      ctx.fill();
+      Art.ellipse(ctx, 1562, GY + 11, 18, 6, 0);
+      ctx.fill();
+      Art.ellipse(ctx, 1628, GY + 12, 15, 5, 0);
+      ctx.fill();
+      Art.drawTurkey(ctx, { x: 590, y: GY, phase: 0.9, t: game.time, airborne: false, ducking: false, squash: 1, pose: "proud" });
+      Art.drawFarmer(ctx, { x: 1640, y: GY, phase: 2.4, swing: game.time * 1.3, throwing: false, netDown: false });
       Hud.drawTitle(ctx, game);
       return;
     }
@@ -366,6 +414,26 @@
     }
 
     if (game.state === "escaped") {
+      // Left behind at the fence line: the farmer, half size and furious,
+      // shaking his cleaver at the one that got away.
+      ctx.save();
+      ctx.translate(250, GY);
+      ctx.scale(0.55, 0.55);
+      ctx.translate(-250, -GY);
+      Art.drawFarmer(ctx, { x: 250, y: GY, phase: 0.7, swing: 0.3, throwing: true, netDown: false });
+      ctx.restore();
+      ctx.fillStyle = "#fff8e1";
+      Art.circle(ctx, 250, GY - 178, 17);
+      ctx.fill();
+      ctx.strokeStyle = "rgba(24,20,16,0.85)";
+      ctx.lineWidth = 3;
+      Art.circle(ctx, 250, GY - 178, 17);
+      ctx.stroke();
+      ctx.fillStyle = "#c62828";
+      ctx.font = "900 26px 'Trebuchet MS', Verdana, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("!", 250, GY - 176);
       Art.drawGate(ctx, 1470, game.time);
       Art.drawTurkey(ctx, { x: 1300, y: GY, phase: 0, t: game.time, airborne: false, ducking: false, squash: 1, pose: "proud" });
       Entities.Particles.draw(ctx);

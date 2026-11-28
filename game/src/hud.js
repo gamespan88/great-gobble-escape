@@ -130,13 +130,14 @@
 
   function drawHUD(ctx, game) {
     // Score block, top-left, on the same dark backing pill as the other
-    // clusters; the pill stretches only when the combo row is showing.
+    // clusters; the pill stretches only as its rows appear (combo, gobble).
+    var comboShown = game.combo >= 2;
     ctx.fillStyle = "rgba(22,28,34,0.66)";
-    Art.rr(ctx, 18, 16, 238, game.combo >= 2 ? 158 : 104, 14);
+    Art.rr(ctx, 18, 16, 238, (comboShown ? 158 : 104) + 50, 14);
     ctx.fill();
     plain(ctx, "SCORE", 42, 44, 21, "rgba(255,248,225,0.85)");
     text(ctx, fmt(game.score), 40, 82, 47, "#ffffff");
-    if (game.combo >= 2) {
+    if (comboShown) {
       text(ctx, "COMBO x" + game.combo, 42, 132, 30, "#ffd94d");
       ctx.fillStyle = "rgba(255,217,77,0.35)";
       Art.rr(ctx, 42, 154, 190, 9, 4);
@@ -145,6 +146,19 @@
       Art.rr(ctx, 42, 154, 190 * Math.max(0, game.comboTimer / Config.COMBO_WINDOW), 9, 4);
       ctx.fill();
     }
+
+    // GOBBLE meter, under the combo bar: corn, pumpkins and golden
+    // feathers fill it; a full meter burns down as a burst of speed.
+    var gY = comboShown ? 190 : 136;
+    var bursting = game.gobbleBurstT > 0;
+    var flash = bursting && Math.floor(game.time * 6) % 2 === 0;
+    plain(ctx, bursting ? "GOBBLE BURST!" : "GOBBLE", 42, gY, 17, flash ? "#ffd94d" : "rgba(255,248,225,0.85)");
+    ctx.fillStyle = "rgba(255,167,38,0.28)";
+    Art.rr(ctx, 42, gY + 12, 190, 9, 4);
+    ctx.fill();
+    ctx.fillStyle = bursting ? (flash ? "#ff7043" : "#ffb74d") : "#ffa726";
+    Art.rr(ctx, 42, gY + 12, 190 * Math.max(0, Math.min(1, (game.gobble || 0) / 100)), 9, 4);
+    ctx.fill();
 
     // Gate progress, top-centre: a track, the run so far, and the stage name.
     var px = 660, pw = 600, py = 34;
@@ -251,9 +265,10 @@
     plain(ctx, "or press ENTER", W / 2, 864, 21, "rgba(255,248,225,0.85)", "center");
 
     panel(ctx, 596, 916, 728, 138);
-    plain(ctx, "SPACE / W — jump, again mid-air to flap", W / 2, 952, 23, "#fff8e1", "center");
-    plain(ctx, "S / ↓ — duck & dive      SHIFT / X — feather dash", W / 2, 990, 23, "#fff8e1", "center");
-    plain(ctx, "P — pause      M — mute      Grab corn, build combos!", W / 2, 1028, 23, "#fff8e1", "center");
+    plain(ctx, "SPACE / W — jump, again mid-air to flap", W / 2, 941, 21, "#fff8e1", "center");
+    plain(ctx, "S / ↓ — duck & dive      SHIFT / X — feather dash", W / 2, 973, 21, "#fff8e1", "center");
+    plain(ctx, "P — pause      M — mute      Grab corn, build combos!", W / 2, 1005, 21, "#fff8e1", "center");
+    plain(ctx, "Grab corn to fill GOBBLE — full meter = burst of speed!", W / 2, 1037, 21, "#fff8e1", "center");
 
     if (game.scene === "title") {
       // Screenshot scene only: a plausible best, pill-backed like the real

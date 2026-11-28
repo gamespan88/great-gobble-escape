@@ -42,6 +42,13 @@
     COMBO_MAX_STEPS: 12,
     COMBO_WINDOW: 4.0, // seconds to keep a combo alive
 
+    // The GOBBLE meter: pickups fill it, a full meter bursts.
+    GOBBLE_CORN: 20, // meter per corn kernel
+    GOBBLE_PUMPKIN: 40, // meter per pumpkin
+    GOBBLE_FEATHER: 34, // meter per golden feather
+    GOBBLE_BURST_TIME: 3.0, // seconds of burst once the meter fills
+    GOBBLE_SPEED_MULT: 1.22, // scroll speed while bursting
+
     START_LIVES: 3,
     MAX_LIVES: 5,
     START_DASH: 1,
